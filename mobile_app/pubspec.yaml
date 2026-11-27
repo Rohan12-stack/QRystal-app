@@ -1,6 +1,6 @@
 name: qrystal
 description: "A Flutter mobile app that uses TFLite for QR detection."
-publish_to: 'none' # Prevent accidental publishing to pub.dev
+publish_to: 'none'
 
 version: 1.0.0+1
 
@@ -11,19 +11,10 @@ dependencies:
   flutter:
     sdk: flutter
 
-  # UI and icons
   cupertino_icons: ^1.0.8
-
-  # QR Scanner
   mobile_scanner: ^7.1.2
-
-  # TensorFlow Lite for Flutter
   tflite_flutter: ^0.11.0
-
-  # For picking images from gallery/camera
   image_picker: ^1.2.0
-
-  # For decoding QR from images (optional)
   qr_code_tools: ^0.2.0
 
 dev_dependencies:
@@ -37,11 +28,12 @@ flutter:
 
   assets:
     - assets/model.tflite
-
+    - assets/UIbg.jpg   # ✅ Your Home BG
+    - assets/UIbg_gallery.jpg   # ✅ Add your gallery BG here (file goes inside assets folder)
+    - assets/UIbg_camera.jpg   # ✅ Add your camera BG here (file goes inside assets folder)
 flutter_icons:
   android: true
   ios: true
-  image_path: "assets/app.png"   # path to your file
-  adaptive_icon_background: "#FFFFFF" # optional (for adaptive icons), use a hex color
-  adaptive_icon_foreground: "assets/app.png" # used for adaptive icon on Android
-
+  image_path: "assets/app.png"
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/app.png"
