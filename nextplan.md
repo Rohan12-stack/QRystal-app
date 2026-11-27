@@ -33,11 +33,9 @@ What changed, all pushed and live:
 - **APK uploaded.** It's in this repo as `apk build/QRystal-app-release.apk` (82.5 MB, release build).
   - Direct download link: https://github.com/Rohan12-stack/QRystal-app/raw/main/apk%20build/QRystal-app-release.apk
   - A local copy is also at `C:\Users\Rohan B\Downloads\QRystal-app-release.apk`.
-- **The old Google Drive APK link is dead (HTTP 404).** It appears in two places:
+- **The old Google Drive APK link was dead (HTTP 404).** It has been **replaced with the direct download link above** in two places (done 28 Nov 2026):
   - the `README.md` of this repo
   - the portfolio's `qrystal.html`
-
-  Both should be changed to the direct download link above. **Not done yet; ask Rohan first.**
 - **Missing files restored from the pendrive.** GitHub had an older version of the app (uploaded 26 Oct 2025 at 09:57). The pendrive had the final version that the APK was built from. These were pushed:
   - `mobile_app/lib/main.dart`: the final UI, with a background image on each screen
   - `mobile_app/pubspec.yaml`: now lists the three background images as assets
@@ -138,7 +136,7 @@ QRystal-app/
 ## 4. Tomorrow's task: QRystal as a website, then deploy it
 
 ### 4.1 Prompt to paste into the new chat
-> I'm Rohan. Read `nextplan.md` in https://github.com/Rohan12-stack/QRystal-app first; it has the full context. Today I want to turn QRystal into a **website** where anyone can check whether a QR code / URL is safe, then deploy it so it has a public link that **never goes to sleep**. Before writing code, discuss the hosting options with me (Section 4.2) and recommend one. Then build it step by step, test it locally, show me, and only push or deploy after I say yes. Finally, update the QRystal README and my portfolio's `qrystal.html` with the live link and the new APK download link.
+> I'm Rohan. Read `nextplan.md` in https://github.com/Rohan12-stack/QRystal-app first; it has the full context. Today I want to turn QRystal into a **website** where anyone can check whether a QR code / URL is safe, then deploy it so it has a public link that **never goes to sleep**. Before writing code, discuss the hosting options with me (Section 4.2) and recommend one. Then build it step by step, test it locally, show me, and only push or deploy after I say yes. Finally, add the website's live link to the QRystal README and to my portfolio's `qrystal.html`.
 
 ### 4.2 Decisions to discuss with Rohan first
 **Where the model runs and where it's hosted.** Rohan wants a link that never sleeps:
@@ -171,5 +169,5 @@ Mention that Render's free plan sleeps. That conflicts with Rohan's "never sleep
 - **Test images:** `test/Real/*.jpg` should come out Safe and `test/Spam/*.jpg` should come out Not safe, or note any mismatch honestly.
 - **Live link:** it loads from a private/incognito window, the camera works on a phone, and there are no console errors.
 - **Link updates, after Rohan approves:**
-  - `README.md` gets the new APK link and the website link, replacing the dead Google Drive link
-  - the portfolio's `qrystal.html` (Achievements repo) gets a "Live Demo" link and the new APK link
+  - `README.md` gets the website link (the APK link is already updated)
+  - the portfolio's `qrystal.html` (Achievements repo) gets a "Live Demo" link (the APK link is already updated)

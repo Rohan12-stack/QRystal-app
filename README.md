@@ -105,5 +105,5 @@ The model provides strong accuracy in distinguishing safe URLs from malicious on
    ```
 ### QRystal APK
 
-Download APK using this link - [QRystal App](https://drive.google.com/drive/folders/1VzBjJXZC79fROzi9bA5ZiMQMOZl1bGjV?usp=sharing)
+Download APK using this link - [QRystal App](https://github.com/Rohan12-stack/QRystal-app/raw/main/apk%20build/QRystal-app-release.apk)
 
