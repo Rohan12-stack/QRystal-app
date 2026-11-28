@@ -103,6 +103,10 @@ The model provides strong accuracy in distinguishing safe URLs from malicious on
    ```
    flutter run
    ```
+### Live Website
+
+Try QRystal in your browser (no install needed): [rohan12-stack.github.io/QRystal-app](https://rohan12-stack.github.io/QRystal-app/)
+
 ### QRystal APK
 
 Download APK using this link - [QRystal App](https://github.com/Rohan12-stack/QRystal-app/raw/main/apk%20build/QRystal-app-release.apk)
