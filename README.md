@@ -109,5 +109,12 @@ Try QRystal in your browser (no install needed): [rohan12-stack.github.io/QRysta
 
 ### QRystal APK
 
-Download APK using this link - [QRystal App](https://github.com/Rohan12-stack/QRystal-app/raw/main/apk%20build/QRystal-app-release.apk)
+Download APK using this link - [QRystal App v2.0](https://github.com/Rohan12-stack/QRystal-app/raw/main/apk%20build/QRystal-v2.apk)
+
+What's new in v2.0:
+- New character-level CNN model trained on 632,844 URLs: **93.62% accuracy** (precision 92.33%, recall 88.14%, F1 90.19%). Full ML details in [about.md](about.md).
+- Link check bubble: set QRystal as your browser app (or pick "Check with QRystal" from "Open with" / Share) and every link you open, including links from any QR scanner, gets a Safe / Not safe bubble before it opens.
+- A built-in list of well-known sites that always show as Safe, to cut false alarms.
+
+Older version: [v1.0 APK](https://github.com/Rohan12-stack/QRystal-app/raw/main/apk%20build/QRystal-app-release.apk)
 

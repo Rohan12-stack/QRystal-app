@@ -1,14 +1,24 @@
 // lib/main.dart
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
-import 'package:tflite_flutter/tflite_flutter.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:qr_code_tools/qr_code_tools.dart'; // decode QR from gallery
+
+import 'classifier.dart';
+import 'link_check.dart';
 
 void main() {
   runApp(const QRDetectionApp());
 }
+
+/// Entry point for LinkCheckActivity (the transparent link-catcher bubble).
+@pragma('vm:entry-point')
+void linkCheckMain() {
+  runApp(const LinkCheckApp());
+}
+
+const _appChannel = MethodChannel('qrystal/app');
 
 class QRDetectionApp extends StatelessWidget {
   const QRDetectionApp({super.key});
@@ -110,6 +120,30 @@ class HomePage extends StatelessWidget {
                       color: Colors.white, fontWeight: FontWeight.bold),
                   textAlign: TextAlign.center,
                 ),
+                const SizedBox(height: 18),
+                const Text(
+                  'Tip: set QRystal as your link opener (default browser) to '
+                  'check every scanned link automatically.',
+                  style: TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.bold),
+                  textAlign: TextAlign.center,
+                ),
+                TextButton.icon(
+                  icon: const Icon(Icons.settings, color: Colors.white),
+                  label: const Text(
+                    'Open default apps settings',
+                    style: TextStyle(
+                        color: Colors.white,
+                        decoration: TextDecoration.underline,
+                        decorationColor: Colors.white),
+                  ),
+                  onPressed: () async {
+                    try {
+                      await _appChannel
+                          .invokeMethod('openDefaultAppsSettings');
+                    } catch (_) {}
+                  },
+                ),
               ]),
             ),
           ),
@@ -142,10 +176,10 @@ class CameraScannerPage extends StatefulWidget {
 
 class _CameraScannerPageState extends State<CameraScannerPage> {
   final MobileScannerController cameraController = MobileScannerController();
-  Interpreter? _interpreter;
+  final UrlClassifier _classifier = UrlClassifier();
   bool _modelLoaded = false;
   String? _lastUrl;
-  double? _lastProb;
+  Verdict? _lastVerdict;
   String _message = 'Point the camera at a QR code';
   bool _handling = false;
 
@@ -158,73 +192,45 @@ class _CameraScannerPageState extends State<CameraScannerPage> {
   @override
   void dispose() {
     cameraController.dispose();
-    _interpreter?.close();
+    _classifier.close();
     super.dispose();
   }
 
   Future<void> _loadModel() async {
     try {
-      _interpreter = await Interpreter.fromAsset('assets/model.tflite');
+      await _classifier.load();
+      if (!mounted) return;
       setState(() => _modelLoaded = true);
       debugPrint('[INFO] ✅ Model loaded successfully');
     } catch (e) {
       debugPrint('[ERROR] ❌ Failed to load model: $e');
+      if (!mounted) return;
       setState(() => _message = 'Failed to load model');
     }
   }
 
-  List<double> _extractFeatures(String url) {
-    final uri = Uri.tryParse(url) ?? Uri();
-    final domain = uri.host;
-    final path = uri.path;
-    final scheme = uri.scheme;
-
-    int domainLength = domain.length;
-    int haveIp = RegExp(r'^\d+\.\d+\.\d+\.\d+$').hasMatch(domain) ? 1 : 0;
-    int haveAt = url.contains('@') ? 1 : 0;
-    int urlLength = url.length;
-    int urlDepth = path.split('/').where((s) => s.isNotEmpty).length;
-    int redirection = path.contains('//') ? 1 : 0;
-    int httpsDomain = (scheme == 'https') ? 1 : 0;
-    int tinyUrl =
-        (domain.contains('tinyurl') || domain.contains('bit.ly')) ? 1 : 0;
-    int prefixSuffix = domain.contains('-') ? 1 : 0;
-
-    return <double>[
-      domainLength.toDouble(),
-      haveIp.toDouble(),
-      haveAt.toDouble(),
-      urlLength.toDouble(),
-      urlDepth.toDouble(),
-      redirection.toDouble(),
-      httpsDomain.toDouble(),
-      tinyUrl.toDouble(),
-      prefixSuffix.toDouble(),
-    ];
-  }
 
   Future<void> _predictAndSet(String url) async {
-    if (!_modelLoaded || _interpreter == null) {
+    if (!_modelLoaded && !isKnownSafeUrl(url)) {
       setState(() => _message = 'Model not loaded yet');
       return;
     }
-
-    final input = [_extractFeatures(url)];
-    final output = List.filled(1, 0.0).reshape([1, 1]);
     try {
-      _interpreter!.run(input, output);
-      final prob = (output[0][0] as num).toDouble();
+      final v = _classifier.classify(url);
       setState(() {
         _lastUrl = url;
-        _lastProb = prob;
-        _message = prob >= 0.5 ? "It's not safe to open" : "Safe to open";
+        _lastVerdict = v;
+        _message = v.malicious
+            ? "It's not safe to open"
+            : (v.knownSite ? 'Safe to open (known site)' : 'Safe to open');
       });
     } catch (e) {
       setState(() => _message = 'Prediction failed');
     }
   }
 
-  Color _resultColor() => (_lastProb ?? 0) >= 0.5 ? Colors.red : Colors.green;
+  Color _resultColor() =>
+      (_lastVerdict?.malicious ?? false) ? Colors.red : Colors.green;
 
   @override
   Widget build(BuildContext context) {
@@ -326,10 +332,9 @@ class GalleryPickerPage extends StatefulWidget {
 
 class _GalleryPickerPageState extends State<GalleryPickerPage> {
   final ImagePicker _picker = ImagePicker();
-  Interpreter? _interpreter;
-  bool _modelLoaded = false;
+  final UrlClassifier _classifier = UrlClassifier();
   String? _decoded;
-  double? _prob;
+  Verdict? _verdict;
   String _message = 'Pick an image that contains a QR code';
 
   @override
@@ -338,44 +343,21 @@ class _GalleryPickerPageState extends State<GalleryPickerPage> {
     _loadModel();
   }
 
+  @override
+  void dispose() {
+    _classifier.close();
+    super.dispose();
+  }
+
   Future<void> _loadModel() async {
     try {
-      _interpreter = await Interpreter.fromAsset('assets/model.tflite');
-      setState(() => _modelLoaded = true);
+      await _classifier.load();
     } catch (e) {
+      if (!mounted) return;
       setState(() => _message = 'Model load failed');
     }
   }
 
-  List<double> _extractFeatures(String url) {
-    final uri = Uri.tryParse(url) ?? Uri();
-    final domain = uri.host;
-    final path = uri.path;
-    final scheme = uri.scheme;
-
-    int domainLength = domain.length;
-    int haveIp = RegExp(r'^\d+\.\d+\.\d+\.\d+$').hasMatch(domain) ? 1 : 0;
-    int haveAt = url.contains('@') ? 1 : 0;
-    int urlLength = url.length;
-    int urlDepth = path.split('/').where((s) => s.isNotEmpty).length;
-    int redirection = path.contains('//') ? 1 : 0;
-    int httpsDomain = (scheme == 'https') ? 1 : 0;
-    int tinyUrl =
-        (domain.contains('tinyurl') || domain.contains('bit.ly')) ? 1 : 0;
-    int prefixSuffix = domain.contains('-') ? 1 : 0;
-
-    return <double>[
-      domainLength.toDouble(),
-      haveIp.toDouble(),
-      haveAt.toDouble(),
-      urlLength.toDouble(),
-      urlDepth.toDouble(),
-      redirection.toDouble(),
-      httpsDomain.toDouble(),
-      tinyUrl.toDouble(),
-      prefixSuffix.toDouble(),
-    ];
-  }
 
   Future<void> _pickAndDecode() async {
     final XFile? file = await _picker.pickImage(source: ImageSource.gallery);
@@ -383,7 +365,7 @@ class _GalleryPickerPageState extends State<GalleryPickerPage> {
     setState(() {
       _message = 'Decoding QR...';
       _decoded = null;
-      _prob = null;
+      _verdict = null;
     });
 
     try {
@@ -394,13 +376,15 @@ class _GalleryPickerPageState extends State<GalleryPickerPage> {
       }
       setState(() => _decoded = data);
 
-      final input = [_extractFeatures(data)];
-      final output = List.filled(1, 0.0).reshape([1, 1]);
-      _interpreter?.run(input, output);
-      final prob = (output[0][0] as num).toDouble();
+      if (!_classifier.isLoaded && !isKnownSafeUrl(data)) {
+        await _classifier.load();
+      }
+      final v = _classifier.classify(data);
       setState(() {
-        _prob = prob;
-        _message = prob >= 0.5 ? "It's not safe to open" : "Safe to open";
+        _verdict = v;
+        _message = v.malicious
+            ? "It's not safe to open"
+            : (v.knownSite ? 'Safe to open (known site)' : 'Safe to open');
       });
     } catch (e) {
       setState(() => _message = 'Failed to decode QR from image');
@@ -409,7 +393,8 @@ class _GalleryPickerPageState extends State<GalleryPickerPage> {
 
   @override
   Widget build(BuildContext context) {
-    final color = (_prob ?? 0) >= 0.5 ? Colors.red : Colors.green;
+    final bad = _verdict?.malicious ?? false;
+    final color = bad ? Colors.red : Colors.green;
     final italicStyle =
         const TextStyle(fontStyle: FontStyle.italic, color: Colors.white);
 
@@ -444,12 +429,15 @@ class _GalleryPickerPageState extends State<GalleryPickerPage> {
                   Card(
                     child: ListTile(
                       title: Text(_decoded ?? ''),
-                      subtitle: Text(
-                          'Prob: ${((_prob ?? 0) * 100).toStringAsFixed(1)}%'),
+                      subtitle: Text(_verdict == null
+                          ? ''
+                          : (_verdict!.knownSite
+                              ? 'Safe (known site)'
+                              : 'Prob: ${(_verdict!.probability * 100).toStringAsFixed(1)}%')),
                       trailing: CircleAvatar(
                         backgroundColor: color,
                         child: Icon(
-                          (_prob ?? 0) >= 0.5 ? Icons.warning : Icons.check,
+                          bad ? Icons.warning : Icons.check,
                           color: Colors.white,
                         ),
                       ),

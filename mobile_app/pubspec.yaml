@@ -2,7 +2,7 @@ name: qrystal
 description: "A Flutter mobile app that uses TFLite for QR detection."
 publish_to: 'none'
 
-version: 1.0.0+1
+version: 2.0.0+2
 
 environment:
   sdk: ">=3.0.0 <4.0.0"
@@ -27,7 +27,8 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/model.tflite
+    - assets/model.tflite   # char-level CNN (backend/training/train_char.py)
+    - assets/logo.jpeg   # link-check bubble logo (resized from resources/logo.jpeg)
     - assets/UIbg.jpg   # ✅ Your Home BG
     - assets/UIbg_gallery.jpg   # ✅ Add your gallery BG here (file goes inside assets folder)
     - assets/UIbg_camera.jpg   # ✅ Add your camera BG here (file goes inside assets folder)

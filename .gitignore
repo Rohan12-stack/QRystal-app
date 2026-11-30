@@ -2,3 +2,6 @@
 *.env
 venv/
 env/
+
+# Raw MUD dataset (378 MB, over GitHub limit); the .csv.gz copy is committed
+data/MUD_malicious_urls_2026_V2.csv
