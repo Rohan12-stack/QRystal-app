@@ -1,173 +1,123 @@
 # nextplan.md: QRystal handover and next steps
 
-> **For the AI assistant reading this in a new chat:** you have no memory of earlier sessions. This file is your full context. Read all of it before doing anything. Then go to **Section 4 (Tomorrow's task)** and follow it.
+> **For the AI assistant reading this in a new chat:** you have no memory of earlier sessions. This file is your full context. Read all of it before doing anything, then go to **Section 5 (Next tasks)**. The ML details are in `about.md`, which is Rohan's interview-prep sheet.
 >
 > **About the owner:** Rohan (GitHub: `Rohan12-stack`) is a student developer. Explain things in plain, simple language with no unexplained jargon. Always **ask before pushing to GitHub, deleting anything, or changing a repo's settings**. Show what you plan to change, then wait for a "yes".
 
-Last updated: 28 Nov 2026
+Last updated: 30 Nov 2026
 
 ---
 
-## 1. What was done in the last session (27–28 Nov 2026)
+## 1. What was done on 30 Nov 2026: QRystal v2.0
 
-### 1.1 Digital portfolio ("Achievements" site)
-- **Repo:** https://github.com/Rohan12-stack/Achievements (branch `main`)
-- **Live site:** https://rohan12-stack.github.io/Achievements/
-- **Hosting:** GitHub Pages, which is free and never goes to sleep. Pushing to `main` updates the live site in about 1–2 minutes.
-- **Built from:** the BootstrapMade "Gp" template (plain HTML/CSS/JS). Main files are `index.html`, `assets/js/main.js` and `assets/css/main.css`. Each project has its own page: `skrypt.html`, `qrystal.html`, `warzone.html`, `campusview.html`, `chatlens.html`.
-- **Home page sections:** a certificates grid (`#certi`, isotope masonry filter) and the Projects section (`#projects`).
+### 1.1 New dataset and model
+- **Dataset:** "MUD malicious URLs 2026 V2"
+  - 632,844 URLs: benign 422k, defacement 95k, phishing 92k, malware 24k
+  - In the repo as `data/MUD_malicious_urls_2026_V2.csv.gz` (70 MB). The raw 378 MB CSV is over GitHub's 100 MB limit, so it is gitignored and kept only locally.
+  - Labels: benign → 0 (safe), everything else → 1 (malicious).
+- **Data leaks found and fixed** (details in `about.md` §2):
+  - The raw `url` column leaks the label through the `http://` prefix, so training uses `url_normalized`.
+  - Only about 0.5% of benign URLs use https. The char model therefore strips the scheme before encoding.
+- **Accuracy journey** (all on the same 126,569 held-out URLs):
 
-What changed, all pushed and live:
-1. **Projects section not appearing on first load (fixed).** The AOS fade-in animation only started after every image had downloaded (about 30 MB), so the Projects cards stayed invisible until the page was refreshed. Now AOS starts straight away, and `AOS.refresh()` runs after the isotope grid finishes its layout.
-2. **Images shrunk.** All images under `assets/img` were scaled down to at most 1920 px on the longest side and saved as JPEG at quality 80. The total went from 23.3 MB to 8.7 MB, and file names are unchanged.
-3. **Back button.** The top-left "BACK." link on every project page now returns to the Projects section instead of the top of the page.
-   - The link points to `index.html#projects` and has the class `back-to-projects`.
-   - If the visitor came from the home page, `main.js` uses `history.back()`, so the exact scroll position is restored.
-4. **Skrypt project added.** It's the first card in the Projects section and has its own page, `skrypt.html` (Skrypt is a smart library management system).
-   - The **skrypt GitHub repo was made PRIVATE** and the file `slms_summary.md` was deleted from it, because it exposed database names and default passwords.
-   - Because the repo is private, the "GitHub repository" link on `skrypt.html` now shows "not found" to visitors. It was left as it is on purpose; ask Rohan before changing it.
-   - **Still to do (Rohan):** change the default librarian and student passwords in Skrypt. The deleted file is still in the repo's git history, so do this before ever making the repo public again.
+| Model | Accuracy |
+|---|---|
+| Old 9-feature model, trained on about 35 URLs | 50.97% |
+| 9 features retrained on MUD, https neutralised | 73.07% |
+| 53 hand-made features, neural network | 88.63% |
+| 53 hand-made features, gradient boosting (not deployable) | 90.36% |
+| **Character-level CNN (deployed)** | **93.62%** (precision 92.33, recall 88.14, F1 90.19) |
 
-### 1.2 QRystal app (this repo)
-- **APK found.** The lost APK was recovered from Rohan's pendrive (`E:\QR_Detection\mobile_app\build\app\outputs\flutter-apk\app-release.apk`, built 26 Oct 2025).
-- **APK uploaded.** It's in this repo as `apk build/QRystal-app-release.apk` (82.5 MB, release build).
-  - Direct download link: https://github.com/Rohan12-stack/QRystal-app/raw/main/apk%20build/QRystal-app-release.apk
-  - A local copy is also at `C:\Users\Rohan B\Downloads\QRystal-app-release.apk`.
-- **The old Google Drive APK link was dead (HTTP 404).** It has been **replaced with the direct download link above** in two places (done 28 Nov 2026):
-  - the `README.md` of this repo
-  - the portfolio's `qrystal.html`
-- **Missing files restored from the pendrive.** GitHub had an older version of the app (uploaded 26 Oct 2025 at 09:57). The pendrive had the final version that the APK was built from. These were pushed:
-  - `mobile_app/lib/main.dart`: the final UI, with a background image on each screen
-  - `mobile_app/pubspec.yaml`: now lists the three background images as assets
-  - `mobile_app/assets/UIbg.jpg`, `UIbg_camera.jpg` and `UIbg_gallery.jpg` (without these the app would not build)
-  - `url_spam.csv`: an extra dataset of 11 MB, columns `url,is_spam` (True/False); not used by the current training scripts
-  - the `.gitignore` files, `.gitattributes` and `mobile_app/.metadata`
-  - The root `README.md` was NOT replaced, because GitHub's version is newer.
-- **Pendrive copy:** `E:\QR_Detection` is the original project folder. It is not a git repo, just a copy of the files.
+- **Char model** (`backend/training/train_char.py` → `model_save/model_char.keras`):
+  - Preprocessing: lowercase and trim → strip `http://` or `https://` → strip trailing `/` → each char becomes a number (ASCII 32..126 → 1..95, anything else → 96, padding → 0) → 200 numbers.
+  - Layers: Embedding(97, 32) → Conv1D ×3 (128 filters, kernels 3/5/7) → global max-pool → concat → Dense 64 → sigmoid.
+  - 89,633 parameters. Took about 1h45m to train on CPU.
+- **Known limitation:** on real URLs the model still flags some legit sites as malicious, and misses some fakes.
+  - Flagged: amazon.in, wikipedia, irctc, npci, forms.gle, Rohan's github.io.
+  - Missed: `amaz0n-giftcard.top`.
+  - Cause: the dataset's safe URLs are mostly old news-article links. 93.62% measures fit to this dataset, not the real world.
+  - Current mitigation: a **known-safe allowlist** of about 110 domains in both the app and the website, shown as "Safe (known site)". User-content hosts like blogspot, github.io and forms.gle are deliberately excluded.
+
+### 1.2 App v2.0 (`mobile_app/`, version 2.0.0+2)
+- **New model and code:**
+  - The new model is at `assets/model.tflite` (364 KB). Shared code lives in `lib/classifier.dart`, `url_encoding.dart`, `known_sites.dart` and `link_check.dart`.
+  - Camera and gallery screens work as before.
+- **Link catcher + bubble:**
+  - `LinkCheckActivity` (transparent, so the previous app stays visible) handles three ways in: VIEW http/https links, Share (`SEND text/plain`), and the text-selection menu ("Check with QRystal").
+  - The round logo bubble slides in from the side with Safe / Not safe.
+  - "Open in browser" forwards to a real browser (`LinkTools.kt`) and never loops back to QRystal. No overlay permission is needed.
+  - To catch every link, the user sets QRystal as the **default browser app** (Settings → Apps → Default apps), or picks "Check with QRystal" from "Open with". The home screen has a tip and a settings button.
+- **Tests:** 48 `flutter test` tests pass, covering Dart vs Python encoding, the allowlist, and the bubble flow.
+- **APK:** `apk build/QRystal-v2.apk` (85 MB), signed with the same debug key as v1, so it installs as an update.
+  - Download: https://github.com/Rohan12-stack/QRystal-app/raw/main/apk%20build/QRystal-v2.apk
+  - v1 is kept as `apk build/QRystal-app-release.apk`.
+- **Not yet tested on a real phone.** Rohan is testing it himself; ask how it went.
+
+### 1.3 Website (`docs/`, https://rohan12-stack.github.io/QRystal-app/)
+- **Model:**
+  - Now runs the char CNN in plain JavaScript (no ML library). Weights are in `docs/model.json`, format `qrystal-web-v2`, 879 KB.
+  - Exported by `backend/training/export_char_web_model.py`. `export_web_model.py` is the legacy v1 exporter; running it would overwrite model.json with the old model.
+- **Behaviour:**
+  - Same allowlist as the app, about 2 ms per URL.
+  - Shows 93.62% accuracy with an "indication, not a guarantee" disclaimer.
+  - The APK button points to v2.
+- **Parity test:** `python backend/training/test_web_parity.py` (needs `node`). JS vs Keras: max difference 7e-6, 0 label changes; the allowlist is identical to Dart.
+
+### 1.4 Docs
+- **`about.md`:** full ML write-up for interviews (preprocessing, model choice, hyperparameters, algorithms, confusion matrix, metrics, accuracy journey, limitations, 14 interview Q&As).
+- **Training scripts:** `train_char.py` and `train_mud.py` have section headers (Data Preprocessing … Model Evaluation).
 
 ---
 
-## 2. QRystal: complete project details
+## 2. Pipelines and commands (run from the repo root)
+- **Python environment:** `venv/` with Python 3.10, `tensorflow==2.18.0`, pandas and scikit-learn. It's gitignored; recreate it with `python -m venv venv` then `venv/Scripts/python.exe -m pip install tensorflow==2.18.0 pandas scikit-learn`. Old envs in the home folder (tf-env, myenv) are broken.
+- **Train:** `venv/Scripts/python.exe backend/training/train_char.py` reads the `.csv.gz` by default. About 7 min per epoch, 15 epochs.
+- **App model:** `venv/Scripts/python.exe backend/training/convert_char_to_tflite.py`, then copy `model_save/model_char.tflite` → `mobile_app/assets/model.tflite`.
+- **Website model:** `venv/Scripts/python.exe backend/training/export_char_web_model.py`, then the parity test above.
+- **If preprocessing ever changes**, it must change identically in `train_char.py`, `mobile_app/lib/url_encoding.dart` and `docs/js/qrystal.js`, followed by regenerating `mobile_app/test/fixtures/encode_vectors.json` (`gen_encode_vectors.py`).
 
-### 2.1 What it is
-QRystal is an Android app (built with Flutter) that **scans a QR code, reads the URL inside it, and classifies the URL as Safe or Malicious** (phishing, scam and so on). The classifier is a small neural network that runs **on the device and offline** using TensorFlow Lite.
+### App build facts
+- **Toolchain:**
+  - Flutter 3.44 is at `D:\flutter`; the Android SDK is at `C:\Users\Rohan B\AppData\Local\Android\Sdk`.
+  - Only JDK 21 is installed (Android Studio's `jbr`). Before building: `export JAVA_HOME="C:\Program Files\Android\Android Studio\jbr"`.
+  - Then: `cd mobile_app && flutter test && flutter build apk --release` → `mobile_app/build/app/outputs/flutter-apk/app-release.apk` (about 5 min).
+- **JDK 21 fix:** `mobile_app/android/build.gradle.kts` makes each plugin's Kotlin JVM target match its Java target. Without it, `tflite_flutter` fails ("Inconsistent JVM-target compatibility").
+- **Build warnings to fix eventually:** Kotlin 2.1.0 should go to at least 2.2.20; the app should migrate to "Built-in Kotlin". The `mobile_scanner` and `qr_code_tools` plugins apply KGP (the Kotlin Gradle plugin), which future Flutter versions will reject.
+- **Signing and ID:** the release is signed with the debug key; `applicationId` is `com.example.mobile_app`.
+- **Emulators:** the AVDs exist (Pixel_9, Medium_Phone_API_36.1), but their system images were deleted, and `cmdline-tools` isn't installed. Device testing needs Rohan's phone over USB debugging, or about 2 GB of downloads (put them on D:, since C: is 86% full).
 
-### 2.2 Features in the current app (`mobile_app/lib/main.dart`)
-- **Home screen:** title "QRystal", the tagline "Detect malicious URLs from QR codes", a "Scan QR Code" button, a background image (`assets/UIbg.jpg`) and the footer "Done by Rohan". The button opens a choice:
-  - **Use Camera:** live scanning with the `mobile_scanner` package. The scanned URL is shown in green (safe) or red (unsafe), with the message "Safe to open" or "It's not safe to open". There's a torch toggle, and the background is `assets/UIbg_camera.jpg`.
-  - **Upload from Gallery:** pick an image with `image_picker` and decode the QR in it with `qr_code_tools`. The result card shows the URL, the probability as a percentage and a ✓ or ⚠ icon. The background is `assets/UIbg_gallery.jpg`.
-- **Threshold:** a model output of **0.5 or more means malicious**; below 0.5 means safe.
+---
 
-### 2.3 The ML model: the most important part for the website
-**Input: exactly 9 numeric features, in this order.** They're extracted from the URL by both the Python training code (`backend/training/train_model.py` → `featureExtraction`) and the Dart app code (`_extractFeatures`):
-
-| # | Feature | How it's computed |
-|---|---|---|
-| 1 | domain_length | length of the host / netloc |
-| 2 | have_ip | 1 if the host is an IPv4 address, else 0 |
-| 3 | have_at | 1 if `@` appears anywhere in the URL |
-| 4 | url_length | length of the full URL string |
-| 5 | url_depth | number of non-empty segments when the path is split on `/` |
-| 6 | redirection | 1 if the *path* contains `//` |
-| 7 | https_domain | 1 if the scheme is exactly `https` |
-| 8 | tiny_url | 1 if the host contains `tinyurl` or `bit.ly` |
-| 9 | prefix_suffix | 1 if the host contains `-` |
-
-**Model (Keras Sequential):**
-```
-Input(9) → BatchNorm → Dense(32, relu) → Dropout(0.2) → BatchNorm → Dense(16, relu) → Dropout(0.2) → BatchNorm → Dense(8, relu) → Dense(1, sigmoid)
-```
-- Training: Adam optimiser (learning rate 0.001 with exponential decay), binary cross-entropy loss, 50 epochs, batch size 64, 80/20 train/test split (`random_state=42`).
-- Model files:
-  - `model_save/model.keras`: the full Keras model; use this for a Python backend or for converting to TF.js
-  - `model_save/model.tflite` and `mobile_app/assets/model.tflite`: the TFLite version, about 7 KB
-- **The features are NOT normalised before going into the model.** The BatchNorm layers handle the scaling. A website must feed the same 9 raw numbers, in the same order.
-
-### 2.4 Training pipeline (`backend/training/`, run from the repo root)
-1. `prepare_dataset.py` reads `data/your_real_data.csv` (`url,label`).
-   - Rows with no label get one guessed by simple rules: suspicious keywords such as login/verify/bank/free, IP addresses, and suspicious TLDs (.tk .gq .xyz .ru .biz .cc .pw .info).
-   - It writes `data/combined_dataset.csv`.
-2. `train_model.py` trains the model and saves `model_save/model.keras`. It prints accuracy, precision, recall and F1.
-3. `convert_to_tflite.py` converts it to `model_save/model.tflite` (with default optimisations).
-4. `test.py` runs the model on 20 sample URLs (10 safe-looking and 10 phishing-looking) and prints each probability.
-- Python packages are listed in `requirements.txt` (`tensorflow==2.18.0`, `pandas`, `scikit-learn`, `tldextract` and others).
-- **Known weaknesses:** the dataset is small, and it's labelled partly by those rules. 9 structural features can't detect a phishing site on a clean-looking domain. The website should say that results are an *indication*, not a guarantee.
-
-### 2.5 Repo layout
+## 3. Repo layout
 ```
 QRystal-app/
-├── apk build/QRystal-app-release.apk   ← installable app
-├── backend/training/                   ← Python ML pipeline (see 2.4)
-├── data/                               ← combined_dataset.csv, your_real_data.csv
-├── model_save/                         ← model.keras, model.tflite
-├── mobile_app/                         ← Flutter app (lib/main.dart, assets/, android/ ...)
-├── resources/                          ← logo.jpeg, UI.jpg, result screenshots (used by README)
-├── test/Real, test/Spam                ← sample QR images (safe / spam)
-├── url_spam.csv                        ← extra dataset (url,is_spam)
-├── requirements.txt, README.md, LICENSE
-└── nextplan.md                         ← this file
+├── about.md                           ← ML write-up for interviews
+├── apk build/QRystal-v2.apk           ← current app (v1 APK kept alongside)
+├── backend/training/                  ← train_char.py (final), train_mud.py, train_model.py (old),
+│                                        convert_char_to_tflite.py, export_char_web_model.py,
+│                                        test_web_parity.py/.js, prepare_dataset.py, test.py
+├── data/MUD_malicious_urls_2026_V2.csv.gz
+├── docs/                              ← website (GitHub Pages)
+├── mobile_app/                        ← Flutter app (lib/, android/, assets/, test/)
+├── model_save/                        ← model_char.keras/.tflite (+ metrics), older models
+├── resources/, test/Real, test/Spam   ← README images, sample QR images
+└── nextplan.md                        ← this file
 ```
 
-### 2.6 Mobile build facts
-- **Toolchain:**
-  - Flutter: Dart SDK >=3.0.0 <4.0.0; the app's `pubspec.yaml` name is `qrystal`, version 1.0.0+1
-  - Android build: AGP 8.6.1, Kotlin 2.1.0, Gradle 8.12, and Java 17 is needed
-  - `applicationId` is `com.example.mobile_app`
-  - The release build is signed with the debug key, so no keystore is needed
-- **Packages:** `mobile_scanner ^7.1.2`, `tflite_flutter ^0.11.0`, `image_picker ^1.2.0`, `qr_code_tools ^0.2.0`
-- **On Rohan's PC:** Flutter is at `D:\flutter` and the Android SDK is at `C:\Users\Rohan B\AppData\Local\Android\Sdk`. The default `java` on PATH is Java 8, which is too old; use the JDK that comes with Android Studio.
-- **Rebuild:**
-  ```
-  cd mobile_app
-  flutter pub get
-  flutter build apk --release
-  ```
-  The output appears at `mobile_app/build/app/outputs/flutter-apk/app-release.apk`.
+## 4. Other context
+- **Rohan's setup:** Windows, with VS Code + Claude Code, PowerShell and Git Bash. The `gh` CLI is **not** installed; pushing works through saved Git credentials and goes to `main`. GitHub warns about files over 50 MB (the dataset and APK), but under 100 MB is allowed.
+- **Portfolio:**
+  - Repo: https://github.com/Rohan12-stack/Achievements (GitHub Pages).
+  - Its QRystal page, `qrystal.html`, **still links to the v1 APK and describes the old model.**
+- **Hosting:** Rohan wants hosting that never sleeps (hence GitHub Pages).
 
 ---
 
-## 3. Other context
-- Rohan works on **Windows**. VS Code with Claude Code, PowerShell and Git Bash are available; the `gh` CLI is **not** installed. Pushing to GitHub works through the saved Git credentials.
-- **The portfolio page for QRystal is `qrystal.html`** in the Achievements repo. Once the website exists, it should link to it as a "Live Demo".
-- **Rohan wants hosting that never sleeps.** Clicking the link should open the site instantly every time. Keep this in mind when choosing a platform.
-
----
-
-## 4. Tomorrow's task: QRystal as a website, then deploy it
-
-### 4.1 Prompt to paste into the new chat
-> I'm Rohan. Read `nextplan.md` in https://github.com/Rohan12-stack/QRystal-app first; it has the full context. Today I want to turn QRystal into a **website** where anyone can check whether a QR code / URL is safe, then deploy it so it has a public link that **never goes to sleep**. Before writing code, discuss the hosting options with me (Section 4.2) and recommend one. Then build it step by step, test it locally, show me, and only push or deploy after I say yes. Finally, add the website's live link to the QRystal README and to my portfolio's `qrystal.html`.
-
-### 4.2 Decisions to discuss with Rohan first
-**Where the model runs and where it's hosted.** Rohan wants a link that never sleeps:
-
-| Option | How it works | Sleeps? | Notes |
-|---|---|---|---|
-| **A. All in the browser (recommended to discuss first)** | Convert `model.keras` to **TensorFlow.js**; it's tiny. Reproduce the 9-feature extraction in JavaScript. Decode QR codes in the browser with `html5-qrcode` or `jsQR` (camera and image upload). Fully static site. | **Never**, on GitHub Pages / Netlify / Vercel / Cloudflare Pages | Free, instant, works offline once loaded, same privacy story as the app (the URL never leaves the device). The same feature code must match the Python/Dart versions exactly. |
-| B. Python backend (Flask/FastAPI + TensorFlow or tflite-runtime) on **Render** | The browser sends the URL to an API that runs the model | **Yes, on Render's free plan** (sleeps after about 15 min idle; the first visit then takes 30–60 s) | Only "never sleeps" on a paid plan, or with an outside pinger (unreliable, may break the host's terms). TensorFlow is heavy for free instances. |
-| C. Hybrid | Static front-end (option A) plus an optional backend later | Front-end never sleeps | Good if server features are wanted later (history, reporting, an extra check against a blocklist API). |
-
-Mention that Render's free plan sleeps. That conflicts with Rohan's "never sleep" requirement, so explain the trade-off before choosing.
-
-### 4.3 Suggested website scope (confirm with Rohan)
-1. Landing page in QRystal style: name, tagline "Detect malicious URLs from QR codes", logo `resources/logo.jpeg`, and "Done by Rohan".
-2. Three ways to check:
-   - **scan with the camera**
-   - **upload a QR image**
-   - **paste a URL**
-3. Result card:
-   - the decoded URL, shown as text only and never auto-opened
-   - Safe / Not safe, in green or red, with the probability as a percentage
-   - a short note listing which of the 9 signals triggered (for example "uses IP address", "contains @", "URL shortener")
-   - a disclaimer that the result is an indication only
-4. A "Download the Android app" button that uses the direct APK link in Section 1.2.
-5. Works well on phones (mobile-first), and on HTTPS, which browsers require for camera access.
-6. Keep it in this repo, for example in a new `web/` folder. If GitHub Pages is chosen, serve it from there or from a `gh-pages` branch.
-
-### 4.4 Checks before calling it done
-- **Feature parity:** for the 20 URLs in `backend/training/test.py`, the website's probabilities must match the Python model to about 3 decimal places.
-- **Test images:** `test/Real/*.jpg` should come out Safe and `test/Spam/*.jpg` should come out Not safe, or note any mismatch honestly.
-- **Live link:** it loads from a private/incognito window, the camera works on a phone, and there are no console errors.
-- **Link updates, after Rohan approves:**
-  - `README.md` gets the website link (the APK link is already updated)
-  - the portfolio's `qrystal.html` (Achievements repo) gets a "Live Demo" link (the APK link is already updated)
+## 5. Next tasks (ask Rohan which first)
+1. **Phone test feedback.** Ask how v2 behaved on his phone: install over v1, camera and gallery scans, setting QRystal as the default browser app, the bubble after scanning with Google Lens or another scanner, and the Share and text-selection paths. Fix any issues, rebuild and re-upload the APK.
+2. **Update the portfolio** (`qrystal.html` in the Achievements repo): v2 APK link, 93.62% accuracy, the link-bubble feature, and the live website link.
+3. **Reduce real-world false alarms:**
+   - Add popular real sites as extra safe training examples and retrain. The Tranco top-sites list is free for research; use about 100k homepages plus common paths.
+   - Then re-export the model to TFLite and JS, rerun the parity tests and rebuild.
+   - Expect test accuracy to stay around 92–93%, with far fewer false alarms on sites like amazon.in.
+4. **Housekeeping:** Kotlin ≥ 2.2.20 and Built-in Kotlin migration; a real release keystore and applicationId (would need an uninstall of v1, so check with Rohan); optionally Git LFS for large files.

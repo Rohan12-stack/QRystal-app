@@ -258,10 +258,17 @@ The **53 features** (step 5–6) were: the old 8, plus path length, query length
 
 | Where | How |
 |---|---|
-| **Android app** (Flutter) | Convert the Keras model to **TFLite** (TensorFlow Lite, a small format for phones) and run it with `tflite_flutter`. The Dart code repeats the 5 preprocessing steps and builds the 200-integer input. Works offline. |
-| **Website** (`docs/`, GitHub Pages) | No TensorFlow in the browser. Model weights are exported to `docs/model.json` (`backend/training/export_web_model.py`), and plain JavaScript does the maths layer by layer. Fully static, so it never sleeps, and the URL never leaves the browser. |
+| **Android app** (Flutter, v2.0) | The Keras model is converted to **TFLite** (TensorFlow Lite, a small format for phones; `backend/training/convert_char_to_tflite.py`, 364 KB, float32) and run with `tflite_flutter`. The Dart code (`mobile_app/lib/url_encoding.dart`) repeats the 5 preprocessing steps and builds the 200-integer input. Works offline. |
+| **Website** (`docs/`, GitHub Pages) | No TensorFlow in the browser. Model weights are exported to `docs/model.json` (`backend/training/export_char_web_model.py`, format `qrystal-web-v2`, 879 KB), and plain JavaScript does the maths layer by layer (about 2 ms per URL). Fully static, so it never sleeps, and the URL never leaves the browser. |
 
-**Status:** the app and website still run the old 9-feature model. **Switching them to the char model is in progress:** the web exporter needs Embedding/Conv1D/pooling support, and the app needs the new TFLite file and Dart preprocessing. Before release, check **parity**: Python, Dart and JS should give the same probability for the same URL (to about 3 decimal places).
+Both the app and the website check a small **known-safe list** of about 110 well-known domains first, shown as "Safe (known site)", and only then ask the model. This cuts false alarms on sites like amazon.in and irctc.co.in (see section 11). Hosts where anyone can publish (blogspot, github.io, forms.gle and so on) are deliberately left off the list.
+
+**Parity (checked):** Python, Dart and JS must turn a URL into exactly the same 200 numbers and give the same probability.
+- **TFLite vs Keras:** on 504 URLs the largest difference was 4e-7, and no Safe/Not-safe label changed.
+- **JS vs Keras:** on 670 URLs the largest difference was 7e-6, with 0 label changes (`backend/training/test_web_parity.py`).
+- **Dart vs Python encoding:** 39 of 39 test vectors identical (`mobile_app/test/encode_test.dart`).
+
+**Why parity matters:** if one platform trims or lowercases a URL even slightly differently, the model receives different input and gives a different answer, with no error to warn you.
 
 ---
 

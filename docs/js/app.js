@@ -6,7 +6,8 @@
   var model = null;
   var modelPromise = fetch('model.json')
     .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-    .then(function (m) { model = m; return m; });
+    .then(function (json) { model = QRystal.loadModel(json); return model; });
+  modelPromise.catch(function () {}); // reported when a link is checked
 
   // ---------- Tabs ----------
   var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
@@ -33,46 +34,50 @@
   function showResult(text) {
     var resultEl = $('result');
     modelPromise.then(function () {
-      var f = QRystal.extractFeatures(text);
-      var p = QRystal.predict(model, f);
-      var bad = p >= QRystal.THRESHOLD;
-      var pct = (p * 100).toFixed(1);
+      // Verdict: known-safe allowlist first, then the character-level model
+      // (same rules as the Android app).
+      var v = QRystal.classify(model, text);
+      var bad = v.malicious;
 
       $('verdict').className = 'verdict ' + (bad ? 'bad' : 'safe');
-      $('verdict-title').textContent = bad ? 'Not safe' : 'Looks safe';
-      $('verdict-sub').textContent = (bad ? "It's not safe to open. " : 'Safe to open. ') +
-        'Risk score: ' + pct + '%';
-      $('meter-fill').style.width = Math.max(2, p * 100) + '%';
+      $('verdict-title').textContent = v.label;
+      if (v.knownSite) {
+        $('verdict-sub').textContent = 'This is a well-known website on QRystal’s safe list, ' +
+          'so the model was not needed. Still check the address carefully.';
+        $('meter').hidden = true;
+      } else {
+        var pct = (v.probability * 100).toFixed(1);
+        $('verdict-sub').textContent = (bad ? 'Better not to open it. ' : 'Probably safe to open. ') +
+          'Risk score: ' + pct + '%';
+        $('meter').hidden = false;
+        $('meter-fill').style.width = Math.max(2, v.probability * 100) + '%';
+      }
       $('result-url').textContent = text; // textContent: shown as text, never as a link
 
       var note = $('scheme-note');
       if (!/^\s*https?:\/\//i.test(text)) {
         note.hidden = false;
         note.textContent = 'This doesn’t start with http:// or https://, so it may not be a normal web link. ' +
-          'The model scored it exactly as written; treat the result with extra caution.';
+          'QRystal checked it exactly as written; treat the result with extra caution.';
       } else note.hidden = true;
 
+      // "Things we noticed": neutral notes about the link's shape. They are
+      // explanations only; the verdict above comes from the model / safe list.
       var list = $('signals');
       list.textContent = '';
-      var sig = QRystal.explain(text, f);
-      if (!sig.some(function (s) { return s.bad; })) sig.unshift({ bad: false, text: 'No common warning signs in the link’s shape' });
-      sig.forEach(function (s) {
+      QRystal.explain(text, QRystal.extractFeatures(text)).forEach(function (s) {
         var li = document.createElement('li');
-        li.className = s.bad ? 'bad' : 'good';
-        li.textContent = s.text;
+        li.className = 'note';
+        li.textContent = s;
         list.appendChild(li);
       });
 
-      var labels = ['Website name length', 'Uses IP address', 'Contains “@”', 'Link length', 'Path depth',
-        '“//” redirection', 'Uses HTTPS', 'Link shortener', 'Hyphen in website name'];
-      var tb = $('features');
-      tb.textContent = '';
-      f.forEach(function (v, i) {
-        var tr = document.createElement('tr');
-        var a = document.createElement('td'); a.textContent = labels[i];
-        var b = document.createElement('td'); b.textContent = v;
-        tr.appendChild(a); tr.appendChild(b); tb.appendChild(tr);
-      });
+      // What the character model reads (lowercased, no http(s)://, max 200 characters).
+      var seen = Array.from(QRystal.preprocess(text));
+      $('model-input').textContent = seen.slice(0, QRystal.MAX_LEN).join('') || '(empty)';
+      $('model-input-note').textContent = seen.length > QRystal.MAX_LEN
+        ? 'Only the first ' + QRystal.MAX_LEN + ' of ' + seen.length + ' characters are read.'
+        : seen.length + ' characters.';
 
       resultEl.hidden = false;
       resultEl.focus({ preventScroll: true });

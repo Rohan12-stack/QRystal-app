@@ -1,9 +1,14 @@
 """
 File: export_web_model.py
 
-Exports the trained Keras model (model_save/model.keras) to docs/model.json,
-the small weights file the QRystal website (docs/) uses to run the model in
-the browser. Run it from the repo root after retraining:
+LEGACY: exports the old 9-feature model (model_save/model.keras) in format
+"qrystal-web-v1". The website now uses the character-level CNN, exported by
+export_char_web_model.py (format "qrystal-web-v2"); docs/js/qrystal.js no
+longer reads v1. Running this script OVERWRITES docs/model.json with the old
+model, so only use it to reproduce the old website.
+
+Original description: exports the trained Keras model to docs/model.json, the
+small weights file the website uses to run the model in the browser:
 
     python backend/training/export_web_model.py
 """

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>QRystal: Is this QR code safe?</title>
-  <meta name="description" content="Scan a QR code, upload a QR image or paste a link, and QRystal's on-device machine learning model checks whether the URL looks safe or malicious. Nothing leaves your device.">
+  <meta name="description" content="Scan a QR code, upload a QR image or paste a link, and QRystal's character-level machine learning model checks whether the URL looks safe or malicious. Nothing leaves your device.">
   <meta name="theme-color" content="#1d3b4f">
   <meta property="og:title" content="QRystal: Detect malicious URLs from QR codes">
   <meta property="og:description" content="Check whether a QR code or link is safe. Runs entirely in your browser.">
@@ -76,7 +76,7 @@
             <p class="verdict-sub" id="verdict-sub"></p>
           </div>
         </div>
-        <div class="meter" aria-hidden="true"><div class="meter-fill" id="meter-fill"></div><div class="meter-mark"></div></div>
+        <div class="meter" id="meter" aria-hidden="true"><div class="meter-fill" id="meter-fill"></div><div class="meter-mark"></div></div>
         <p class="label">Link found</p>
         <div class="url-row">
           <code class="url" id="result-url"></code>
@@ -84,15 +84,17 @@
         </div>
         <p class="hint">Shown as text only. QRystal never opens the link for you.</p>
         <p class="note" id="scheme-note" hidden></p>
-        <p class="label">What QRystal noticed</p>
+        <p class="label">Things we noticed in the link</p>
         <ul class="signals" id="signals"></ul>
+        <p class="hint">These notes only describe the link. The verdict above comes from the model, which reads the whole link.</p>
         <details>
-          <summary>The 9 numbers the model looked at</summary>
-          <table class="features"><tbody id="features"></tbody></table>
+          <summary>What the model reads</summary>
+          <code class="url model-input" id="model-input"></code>
+          <p class="hint" id="model-input-note"></p>
         </details>
-        <p class="disclaimer">⚠️ This is an <strong>indication, not a guarantee</strong>. The model only looks at the link's shape
-          (length, symbols, HTTPS and so on), not the website's content. A dangerous page can still have a clean-looking link.
-          If in doubt, don't open it.</p>
+        <p class="disclaimer">⚠️ This is an <strong>indication, not a guarantee</strong>. The model scored 93.62% accuracy on
+          test links it had never seen, so it is sometimes wrong. It only reads the link's text, not the website's content:
+          a dangerous page can still have a clean-looking link. If in doubt, don't open it.</p>
         <button class="btn" id="check-another" type="button">Check another</button>
       </div>
     </section>
@@ -100,7 +102,7 @@
     <section class="card download">
       <h2>Get the Android app</h2>
       <p>The same model also runs offline on your phone, with live camera scanning.</p>
-      <a class="btn primary" href="https://github.com/Rohan12-stack/QRystal-app/raw/main/apk%20build/QRystal-app-release.apk">⬇️ Download APK (82 MB)</a>
+      <a class="btn primary" href="https://github.com/Rohan12-stack/QRystal-app/raw/main/apk%20build/QRystal-v2.apk">⬇️ Download APK (85 MB)</a>
       <p class="hint">Android 7.0 or above. You may need to allow “install from unknown sources”.</p>
     </section>
 
@@ -108,8 +110,11 @@
       <h2>How it works</h2>
       <ol>
         <li>The QR code is read in your browser, and the link inside it is extracted.</li>
-        <li>QRystal turns the link into 9 numbers: website name length, IP address, “@” symbol, link length, path depth, “//” redirection, HTTPS, link shortener and hyphen.</li>
-        <li>A small neural network, trained with TensorFlow, scores the link. A score of 50% or more means <strong>Not safe</strong>.</li>
+        <li>If the website is on QRystal’s list of well-known sites (Google, Amazon, Wikipedia, big Indian banks, gov.in, …),
+          it is shown as <strong>Safe (known site)</strong>. Sites where anyone can publish pages (like Google Forms or github.io) are not on the list.</li>
+        <li>Otherwise a character-level neural network (a CNN trained with TensorFlow on the 632,844-link MUD 2026 dataset)
+          reads the first 200 characters of the link and gives a risk score. 50% or more means <strong>Not safe</strong>.</li>
+        <li>On test links it had never seen, the model was right 93.62% of the time. Treat the result as an indication, not a guarantee.</li>
       </ol>
       <p><a href="https://github.com/Rohan12-stack/QRystal-app">View the source code on GitHub</a></p>
     </section>

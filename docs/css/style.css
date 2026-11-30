@@ -178,6 +178,8 @@ h2 { margin: 0 0 12px; font-size: 1.2rem; }
 .signals li::before { flex: none; width: 1.3em; text-align: center; font-weight: 700; }
 .signals li.bad::before { content: "⚠"; color: var(--bad); }
 .signals li.good::before { content: "✓"; color: var(--safe); }
+.signals li.note::before { content: "•"; color: var(--muted); }
+.model-input { margin-top: 8px; font-size: .9rem; }
 
 details { margin-top: 14px; }
 summary { cursor: pointer; font-weight: 600; color: var(--navy); min-height: 32px; }
